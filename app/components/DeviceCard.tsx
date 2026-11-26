@@ -22,13 +22,16 @@ interface DeviceInfo {
 
 const API_URL          = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const POLL_INTERVAL_MS = 3_000;
-const POLL_TIMEOUT_MS  = 90_000;
+const POLL_TIMEOUT_MS  = 300_000;
 
 const INITIAL_STEPS: Steps = {
   download:   "pending",
   connection: "pending",
   detection:  "pending",
 };
+
+const NOT_FOUND_HINT =
+  "Dispositivo no encontrado. Enciéndelo, conéctalo por USB y vuelve a abrir el agente.";
 
 // ── Sub-componentes ──────────────────────────────────────────────────────────
 
@@ -178,9 +181,19 @@ export default function DeviceCard() {
       if (!mountedRef.current) return;
 
       if (res.ok) {
-        if (!connectionDoneRef.current && data.agent_connected === true) {
+        if (data.not_found) {
+          // El agente ya se cerró. Se sigue consultando por si lo vuelven a abrir.
           connectionDoneRef.current = true;
-          setSteps(prev => ({ ...prev, connection: "done", detection: "active" }));
+          setSteps(prev => ({ ...prev, connection: "done", detection: "error" }));
+          return;
+        }
+        if (data.agent_connected === true) {
+          connectionDoneRef.current = true;
+          setSteps(prev =>
+            prev.connection !== "done" || prev.detection === "error"
+              ? { ...prev, connection: "done", detection: "active" }
+              : prev
+          );
         }
         if (data.detected) {
           clearTimers();
@@ -282,7 +295,7 @@ export default function DeviceCard() {
     detection: {
       active: "Buscando dispositivos USB conectados...",
       done:   `${devices.length} dispositivo${devices.length !== 1 ? "s" : ""} encontrado${devices.length !== 1 ? "s" : ""}`,
-      error:  "No se detectó ningún dispositivo. Verifica la conexión USB.",
+      error:  NOT_FOUND_HINT,
     },
   };
 

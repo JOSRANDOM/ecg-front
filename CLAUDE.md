@@ -56,7 +56,7 @@ app/
 1. `DeviceStatusBar` llama `GET /agent/info` al cargar para verificar si el agente está disponible.
 2. El usuario pulsa "Sincronizar dispositivo" → el frontend descarga `agente_contec.exe` via `GET /api/agente/descargar` (ruta propia: exige sesión con `equipos:administrar` y llama al `GET /agent/download` del backend con `AGENT_SECRET`, variable solo del servidor).
 3. El usuario ejecuta el `.exe` en la PC Windows con el CONTEC E3 conectado por USB.
-4. El frontend hace polling a `GET /api/v1/device/status` cada 3s (timeout 90s).
+4. El frontend hace polling a `GET /api/v1/device/status` cada 3s (timeout 5 min; `not_found` = el agente no halló el equipo y se cerró).
 5. El LED del `DeviceStatusBar` cambia: ⚫ desconectado → 🟡 agente activo → 🟢 dispositivo detectado.
 
 ### Environment
