@@ -151,6 +151,7 @@ export default function DeviceCard() {
   const [steps,   setSteps]   = useState<Steps>(INITIAL_STEPS);
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [started, setStarted] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
 
   const intervalRef       = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutRef        = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -190,34 +191,51 @@ export default function DeviceCard() {
     } catch { /* ignorar */ }
   }
 
-  function startFlow() {
-    connectionDoneRef.current = false;
-    setDevices([]);
-    setStarted(true);
-    setSteps({ download: "active", connection: "pending", detection: "pending" });
-
+  // La descarga pasa por la web, que añade la clave del lado del servidor.
+  async function downloadAgent() {
+    const res = await fetch("/api/agente/descargar", { cache: "no-store" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(data?.error ?? `Error ${res.status}`);
+    }
+    const url  = URL.createObjectURL(await res.blob());
     const link = document.createElement("a");
-    link.href     = `${API_URL}/agent/download`;
+    link.href     = url;
     link.download = "agente_contec.exe";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
 
-    setTimeout(() => {
+  async function startFlow() {
+    connectionDoneRef.current = false;
+    setDevices([]);
+    setStarted(true);
+    setDownloadError("");
+    setSteps({ download: "active", connection: "pending", detection: "pending" });
+
+    try {
+      await downloadAgent();
+    } catch (e) {
       if (!mountedRef.current) return;
-      setSteps({ download: "done", connection: "active", detection: "pending" });
+      setDownloadError(e instanceof Error ? e.message : "No se pudo descargar el agente");
+      setSteps({ download: "error", connection: "pending", detection: "pending" });
+      return;
+    }
+    if (!mountedRef.current) return;
+    setSteps({ download: "done", connection: "active", detection: "pending" });
 
-      intervalRef.current = setInterval(pollOnce, POLL_INTERVAL_MS);
-      timeoutRef.current  = setTimeout(() => {
-        if (!mountedRef.current) return;
-        clearTimers();
-        setSteps(prev => {
-          if (prev.detection  === "active") return { ...prev, detection:  "error" };
-          if (prev.connection === "active") return { ...prev, connection: "error" };
-          return prev;
-        });
-      }, POLL_TIMEOUT_MS);
-    }, 1_200);
+    intervalRef.current = setInterval(pollOnce, POLL_INTERVAL_MS);
+    timeoutRef.current  = setTimeout(() => {
+      if (!mountedRef.current) return;
+      clearTimers();
+      setSteps(prev => {
+        if (prev.detection  === "active") return { ...prev, detection:  "error" };
+        if (prev.connection === "active") return { ...prev, connection: "error" };
+        return prev;
+      });
+    }, POLL_TIMEOUT_MS);
   }
 
   function retryDetection() {
@@ -254,6 +272,7 @@ export default function DeviceCard() {
     download: {
       active: "Iniciando descarga del agente...",
       done:   "agente_contec.exe descargado correctamente",
+      error:  downloadError,
     },
     connection: {
       active: "Ejecuta el archivo descargado y espera la conexión...",
