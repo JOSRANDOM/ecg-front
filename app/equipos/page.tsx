@@ -1,4 +1,5 @@
 import DeviceCard from "../components/DeviceCard";
+import InformeDiagnostico from "../components/InformeDiagnostico";
 
 export default function EquiposPage() {
   return (
@@ -10,8 +11,9 @@ export default function EquiposPage() {
       </div>
 
       {/* Contenido */}
-      <div className="flex flex-1 items-start justify-center px-6 py-10">
+      <div className="flex flex-1 flex-col items-center gap-4 px-6 py-10">
         <DeviceCard />
+        <InformeDiagnostico />
       </div>
     </main>
   );
